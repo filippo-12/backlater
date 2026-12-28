@@ -61,12 +61,9 @@ def code(shell):
 
 
 def advice(shell):
-    lines = [
-        "Shell hook not active. Notes will be printed directly in this terminal",
-        "and may appear in the middle of a line you are typing.",
-    ]
+    """One step at a time: first add the hook, then load it."""
     if shell not in SHELLS:
-        return "\n".join(lines)
+        return "Note: messages may appear while you are typing."
 
     path = _startup_file(shell)
     shown = path if path.startswith("~") else shlex.quote(path)
@@ -76,26 +73,22 @@ def advice(shell):
 
     installed = _installed_commands(shell, path)
     if not installed:
-        lines += [
-            "To have them wait until you next press Enter, run:",
-            f"  echo {shlex.quote(line)} >> {shown}",
-            "It works in new terminals. To use it in this one too, also run:",
-            f"  source {shown}",
-        ]
-    elif any(map(shutil.which, installed)):
-        lines += [
-            f"The hook is in {shown}, but this terminal has not loaded it yet.",
-            "Open a new terminal, or run:",
-            f"  source {shown}",
-        ]
-    else:
-        lines += [
-            f"The hook in {shown} points to a file that is not there anymore:",
-            f"  {clean(installed[-1])}",
-            "Replace that line with this one, then open a new terminal:",
-            f"  {line}",
-        ]
-    return "\n".join(lines)
+        return (
+            "Tip: messages may appear while you are typing. To avoid it, run:\n"
+            f"  echo {shlex.quote(line)} >> {shown}"
+        )
+    if any(map(shutil.which, installed)):
+        return f"Shell hook not loaded in this terminal yet. Run:\n  source {shown}"
+    return (
+        f"The shell hook in {shown} points to a missing file: {clean(installed[-1])}\n"
+        "Replace that line with:\n"
+        f"  {line}"
+    )
+
+
+def installed_in():
+    """The startup files that load the hook."""
+    return [path for shell in SHELLS if _installed_commands(shell, path := _startup_file(shell))]
 
 
 def _installed_commands(shell, path):

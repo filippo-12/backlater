@@ -6,7 +6,7 @@ import sys
 import time
 from typing import Callable, NamedTuple
 
-from . import COMMAND, LaterError, background, hook, process, store, terminal, text
+from . import COMMAND, LaterError, background, hook, package, process, store, terminal, text
 
 
 class Command(NamedTuple):
@@ -89,10 +89,12 @@ def show_expired(arguments):
 def show_status(arguments):
     expect_none("status", arguments)
     items = store.read()
-    print_table(listed(items), "Nothing waiting or running.", title="Active")
-    print()
-    print_table(expired(items), "Nothing expired.", title="Expired")
-    print(f"\nLog files: {len(store.log_files())}")
+    active = [item for item in items if item["status"] in store.ACTIVE]
+    over = [item for item in items if item["status"] not in store.ACTIVE]
+    # Active items go last: a long history would push them off the screen
+    print_table(over, "Nothing expired.", title="Expired")
+    print(f"\nLog files: {len(store.log_files())}\n")
+    print_table(active, "Nothing in progress.", title="In progress")
 
 
 def listed(items):
@@ -148,22 +150,32 @@ def delete(arguments):
 
 def delete_all():
     active = [item for item in store.read() if item["status"] in store.ACTIVE]
-    running = sum(item["status"] == "running" for item in active)
     if not active:
         print("Nothing to delete.")
         return
+    running = count_running(active)
     if running:
-        what = "1 running command" if running == 1 else f"{running} running commands"
-        try:
-            answer = input(f"This will stop {what}. Continue? [y/N] ")
-        except EOFError:
-            print()
-            answer = ""
-        if answer.strip().lower() not in ("y", "yes"):
-            raise LaterError("nothing deleted")
+        confirm(f"This will stop {running}.")
     # Not whatever was started while we waited for the answer
     forget([item["uid"] for item in active])
     print(f"{len(active)} deleted.")
+
+
+def count_running(items):
+    """Like "2 running commands", or None if there are none."""
+    count = sum(item["status"] == "running" for item in items)
+    if count:
+        return "1 running command" if count == 1 else f"{count} running commands"
+
+
+def confirm(warning):
+    try:
+        answer = input(f"{warning} Continue? [y/N] ")
+    except EOFError:
+        print()
+        answer = ""
+    if answer.strip().lower() not in ("y", "yes"):
+        raise LaterError("nothing deleted")
 
 
 def forget(uids):
@@ -195,6 +207,27 @@ def remove_shown_before(moment):
     return len(old)
 
 
+def uninstall(arguments):
+    expect_none("uninstall", arguments)
+    running = count_running(store.read())
+    stopping = f" and stop {running}" if running else ""
+    confirm(f"This will delete all reminders and logs{stopping}.")
+
+    # Read again, something may have started or ended in the meantime
+    items = store.read()
+    forget([item["uid"] for item in items if item["status"] in store.ACTIVE])
+    # A process still at work would create the data folder again
+    for worker in [item["worker"] for item in items]:
+        if process.ask_to_stop(worker):
+            process.make_sure_stopped(worker)
+    store.erase()
+    print("Reminders and logs deleted.")
+    for path in hook.installed_in():
+        print(f"You can also remove the '{COMMAND} hook' line from {path}")
+    sys.stdout.flush()
+    package.remove()
+
+
 def show_hook(arguments):
     # The hook calls "check", and main() has already done it by now
     if arguments == ["check"]:
@@ -221,11 +254,12 @@ COMMANDS = {
     "run": Command(run, "run ./backup.sh", "run a command in the background"),
     "list": Command(show_list, "list", "show what is waiting or running"),
     "expired": Command(show_expired, "expired", "show past notes and finished commands"),
-    "status": Command(show_status, "status", "show both, and how many logs there are"),
+    "status": Command(show_status, "status", "show everything, and how many logs there are"),
     "snooze": Command(snooze, "snooze 3 10m", "show reminder 3 again in 10 minutes"),
     "delete": Command(delete, "delete 3 | --all", "delete a reminder or stop a command"),
     "clean": Command(clean, "clean", "remove expired notes and their logs"),
     "hook": Command(show_hook, "hook bash | zsh", "print the optional shell hook"),
+    "uninstall": Command(uninstall, "uninstall", f"delete all data and remove {COMMAND}"),
     "help": Command(show_help, "help", "show this help"),
 }
 

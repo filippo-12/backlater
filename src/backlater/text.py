@@ -12,6 +12,8 @@ DURATION = re.compile("".join(f"(?:([0-9]{{1,9}}){unit})?" for unit, _ in UNITS)
 ESCAPES = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
 OUTPUT_LINES = 40
 COLORS = {
+    "waiting": "36",
+    "running": "36",
     "due": "33",
     "finished": "32",
     "failed": "31",

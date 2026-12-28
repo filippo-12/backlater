@@ -131,6 +131,21 @@ def log_files():
         return []
 
 
+def erase():
+    """Delete all our files, and the folder too unless it has something else."""
+    for name in log_files():
+        if name[: -len(".log")].isdigit():
+            os.unlink(os.path.join(log_dir(), name))
+    files = [data_path(), index_path()]
+    files += [path + ".tmp" for path in files] + [os.path.join(data_dir(), "lock")]
+    for path in files:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(path)
+    for folder in (log_dir(), data_dir()):
+        with contextlib.suppress(OSError):
+            os.rmdir(folder)
+
+
 def read_log(item):
     """Return the end of a log, and whether something was left out."""
     try:

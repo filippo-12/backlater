@@ -65,11 +65,12 @@ later "check deploy" in 20m   create a reminder
 later run ./backup.sh         run a command in the background
 later list                    show what is waiting or running
 later expired                 show past notes and finished commands
-later status                  show both, and how many logs there are
+later status                  show everything, and how many logs there are
 later snooze 3 10m            show reminder 3 again in 10 minutes
 later delete 3                delete a reminder or stop a command
 later delete --all            delete everything waiting or running
 later clean                   remove expired notes and their logs
+later uninstall               delete all data and remove later
 later help                    show a short help
 ```
 
@@ -150,7 +151,8 @@ Then open a new terminal, or reload the file with `source ~/.bashrc` or
 `source ~/.zshrc`.
 
 If `later` isn't in your `PATH`, use its full path in both places. When you
-create a reminder without the hook, `later` prints the right line for you.
+create a reminder without the hook, `later` prints the right line for you. If
+the line is there but the terminal hasn't loaded it yet, it tells you to reload.
 
 To disable it, remove the line and open a new terminal.
 
@@ -192,16 +194,16 @@ If you cloned the repository, run `git pull` inside it.
 
 ## Uninstalling
 
-Stop anything that is still running, then remove the package:
-
 ```
-later delete --all
-pipx uninstall backlater
+later uninstall
 ```
 
-If you cloned the repository, delete the clone and the link instead.
+After asking for confirmation, this stops anything that is still running and
+deletes all reminders and logs. If you installed it with pipx, it then removes
+the package too.
 
-Then delete `~/.later`, and the hook line if you added it.
+If you cloned the repository, it tells you what to delete: the clone and the
+link. The hook line, if you added it, is also left for you to remove.
 
 ## License
 
