@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "backlater"
+version = "0.1.0"
+description = "Reminders and long commands, back in your terminal when it is time"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+
+[project.scripts]
+later = "backlater.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
