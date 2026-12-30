@@ -232,9 +232,22 @@ def show_hook(arguments):
     # The hook calls "check", and main() has already done it by now
     if arguments == ["check"]:
         return
+    if len(arguments) == 2 and arguments[0] == "complete":
+        print(*completions(arguments[1]), sep="\n")
+        return
     if len(arguments) != 1 or arguments[0] not in hook.SHELLS:
         raise usage_error("hook")
-    print(hook.code(arguments[0]), end="")
+    print(hook.code(arguments[0], COMMANDS), end="")
+
+
+def completions(name):
+    """What can follow a command that takes an ID, for the Tab key."""
+    items = store.read()
+    if name == "snooze":
+        return [item["id"] for item in items if item["type"] == "reminder"]
+    if name == "delete":
+        return [item["id"] for item in items] + ["--all"]
+    return []
 
 
 def show_help(arguments):
@@ -258,7 +271,7 @@ COMMANDS = {
     "snooze": Command(snooze, "snooze 3 10m", "show reminder 3 again in 10 minutes"),
     "delete": Command(delete, "delete 3 | --all", "delete a reminder or stop a command"),
     "clean": Command(clean, "clean", "remove expired notes and their logs"),
-    "hook": Command(show_hook, "hook bash | zsh", "print the optional shell hook"),
+    "hook": Command(show_hook, "hook bash | zsh", "print the optional shell hook, with completion"),
     "uninstall": Command(uninstall, "uninstall", f"delete all data and remove {COMMAND}"),
     "help": Command(show_help, "help", "show this help"),
 }

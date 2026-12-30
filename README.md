@@ -154,6 +154,15 @@ If `later` isn't in your `PATH`, use its full path in both places. When you
 create a reminder without the hook, `later` prints the right line for you. If
 the line is there but the terminal hasn't loaded it yet, it tells you to reload.
 
+The hook also turns on completion: press Tab after `later` to complete commands,
+after `later delete` or `later snooze` to complete IDs, and after `later run` to
+complete file names. In zsh it needs `compinit`, called before the hook line. If
+completion doesn't work there, put this above it:
+
+```
+autoload -Uz compinit && compinit
+```
+
 To disable it, remove the line and open a new terminal.
 
 ## Where data is kept

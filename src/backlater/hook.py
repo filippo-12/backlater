@@ -1,4 +1,4 @@
-"""The optional shell hook, and the advice to install it."""
+"""The optional shell hook with tab completion, and the advice to install it."""
 
 import os
 import re
@@ -27,6 +27,9 @@ _{name}_prompt() {{
 }}
 """
 
+# File names are the default completion, and we turn it off except after "run".
+# The bash 3.2 of macOS has no compopt, there it just stays on.
+#
 # We go last, so other prompt commands still see the real $?.
 # Nested shells can inherit PROMPT_COMMAND but not our function. The variable
 # is empty there, so they run ":" instead of complaining at every prompt.
@@ -39,17 +42,50 @@ if [[ "${{PROMPT_COMMAND[*]-}}" != *_{name}_hook* ]]; then
         PROMPT_COMMAND+=${{PROMPT_COMMAND:+$'\\n'}}'${{_{name}_hook-:}}'
     fi
 fi
+_{name}_complete() {{
+    local words=""
+    COMPREPLY=()
+    if (( COMP_CWORD == 1 )); then
+        words="{commands}"
+    elif [[ ${{COMP_WORDS[1]}} == run ]]; then
+        return
+    elif (( COMP_CWORD == 2 )); then
+        case ${{COMP_WORDS[1]}} in
+            delete|snooze) words=$({program} hook complete "${{COMP_WORDS[1]}}" 2>/dev/null) ;;
+            hook) words="{shells}" ;;
+        esac
+    fi
+    compopt +o default 2>/dev/null
+    COMPREPLY=($(compgen -W "$words" -- "${{COMP_WORDS[COMP_CWORD]}}"))
+}}
+complete -o default -F _{name}_complete {name}
 """
 
+# Without compinit there is no compdef, and no completion to add to.
 ZSH = CHECK + """\
 autoload -Uz add-zsh-hook
 add-zsh-hook precmd _{name}_prompt
+_{name}_complete() {{
+    if (( CURRENT == 2 )); then
+        compadd -- {commands}
+    elif [[ $words[2] == run ]]; then
+        _files
+    elif (( CURRENT == 3 )); then
+        case $words[2] in
+            delete|snooze) compadd -- ${{(f)"$({program} hook complete $words[2] 2>/dev/null)"}} ;;
+            hook) compadd -- {shells} ;;
+        esac
+    fi
+}}
+if (( $+functions[compdef] )); then
+    compdef _{name}_complete {name}
+fi
 """
 
 SHELLS = {"bash": BASH, "zsh": ZSH}
 
 
-def code(shell):
+def code(shell, commands):
     return SHELLS[shell].format(
         name=COMMAND,
         variable=f"{COMMAND.upper()}_HOOK",
@@ -57,6 +93,8 @@ def code(shell):
         session=os.getsid(0),
         index=shlex.quote(store.index_path()),
         program=shlex.quote(_program()),
+        commands=" ".join(commands),
+        shells=" ".join(SHELLS),
     )
 
 
